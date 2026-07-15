@@ -1,0 +1,106 @@
+{
+  "id": "vb-oem-cert",
+  "slug": "vb-oem-cert",
+  "name": "OEM Certifications",
+  "version": "1.0.0",
+  "description": "Track staff certifications, expiry dates, and compliance across all OEM brands.",
+  "author": "Carmelo Santana",
+  "visibility": "first_party",
+  "status": "published",
+  "enabledByDefault": true,
+  "provider": "Vctrs\\Plugins\\VbOemCert\\OemCertServiceProvider",
+  "engines": { "vctrbase": "^1.0.0" },
+  "uiMode": "module",
+  "ui": {
+    "entry": "dist/entry.js",
+    "nav": [{ "key": "oem-cert", "label": "Certifications", "path": "/dashboard/plugins/vb-oem-cert/view" }],
+    "routes": [{ "route": "/dashboard/plugins/vb-oem-cert/view", "title": "OEM Certifications" }]
+  },
+  "permissions": [
+    "oem_cert.view.rooftop",
+    "oem_cert.manage.rooftop",
+    "oem_cert.requirements.write.rooftop",
+    "oem_cert.reports.view.rooftop",
+    "oem_cert.view.agency",
+    "oem_cert.settings.write.rooftop",
+    "oem_cert.admin.manage.rooftop"
+  ],
+  "settings": {
+    "permission": "oem_cert.settings.write.rooftop",
+    "admin": [
+      {
+        "key": "alert90Enabled",
+        "label": "90-day alert",
+        "group": "Alerts",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "alert60Enabled",
+        "label": "60-day alert",
+        "group": "Alerts",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "alert30Enabled",
+        "label": "30-day alert",
+        "group": "Alerts",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "escalationEnabled",
+        "label": "Manager escalation",
+        "group": "Alerts",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "hrManagerJson",
+        "label": "HR managers to escalate to",
+        "group": "Alerts",
+        "type": "object",
+        "default": []
+      }
+    ]
+  },
+  "nav": [
+    {
+      "key": "oem-cert",
+      "label": "Certifications",
+      "href": "/dashboard/plugins/vb-oem-cert/view",
+      "icon": "certificate"
+    }
+  ],
+  "widgets": [
+    {
+      "key": "oem_cert.totalCertifications",
+      "title": "Total Certifications",
+      "permission": "oem_cert.view.rooftop"
+    },
+    {
+      "key": "oem_cert.complianceRate",
+      "title": "Compliance Rate",
+      "permission": "oem_cert.view.rooftop"
+    },
+    {
+      "key": "oem_cert.byStatus",
+      "title": "Certifications by Status",
+      "permission": "oem_cert.view.rooftop"
+    },
+    {
+      "key": "oem_cert.expiringSoon",
+      "title": "Expiring Soon",
+      "permission": "oem_cert.view.rooftop"
+    }
+  ],
+  "jobs": [
+    {
+      "key": "vb-oem-cert/expiry-check",
+      "schedule": "0 8 * * *",
+      "description": "Daily per-tenant expiry sweep: mark expired certs, flip expiring_soon, dispatch 90/60/30-day alerts and manager escalation."
+    }
+  ],
+  "distribution": "extracted"
+}
