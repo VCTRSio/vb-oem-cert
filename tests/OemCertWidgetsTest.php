@@ -165,5 +165,5 @@ it('expiringSoon lists ≤5 certs expiring within 60 days, ordered by expiry, ga
         ->and($first['sublabel'])->toBe('Toyota')
         ->and($first['value'])->toBeString()
         ->and($first['value'])->toStartWith('Expires ')
-        ->and($first['href'])->toBe('/dashboard/certifications');
+        ->and($first['href'])->toBe('/dashboard/plugins/vb-oem-cert/view');
 });

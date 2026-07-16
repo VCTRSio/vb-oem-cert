@@ -121,7 +121,7 @@ class OemCertServiceProvider implements PluginModule, ProvidesScheduledTasks
                                 'label' => $c->certification_name.' — '.$c->staff_name,
                                 'sublabel' => $c->brand,
                                 'value' => self::formatExpiry($c->expiry_date),
-                                'href' => '/dashboard/certifications',
+                                'href' => '/dashboard/plugins/vb-oem-cert/view',
                             ])->all(),
                     ],
                 ],
