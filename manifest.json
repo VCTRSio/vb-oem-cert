@@ -4,7 +4,7 @@
   "name": "OEM Certifications",
   "version": "1.0.0",
   "description": "Track staff certifications, expiry dates, and compliance across all OEM brands.",
-  "author": "Carmelo Santana",
+  "author": "Angus Fox",
   "visibility": "first_party",
   "status": "published",
   "enabledByDefault": true,
