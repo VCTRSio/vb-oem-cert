@@ -62,9 +62,14 @@ it('reproduces fail-closed RLS (enable + force + canonical policy) on every tabl
 it('drops the mis-named oem_cert_staff_certs_tenant_isolation baseline policy', function () {
     $t = 'oem_cert_staff_certifications';
 
+    // Create the table first: since oem-cert was extracted and core-removed, the
+    // harness core baseline no longer ships this table, so the plugin's own
+    // migration is what creates it. applyRls() runs on every up() pass (it is not
+    // guarded by the table-existence short-circuit), so a second pass reconciles.
+    ocRunMigrations();
+
     // Simulate the baseline duplicate: a mis-named fail-open policy alongside the
-    // canonical one. (enforce_real_rls already dropped it in the harness, so we
-    // re-create it to prove the plugin migration removes it deterministically.)
+    // canonical one, to prove the plugin migration removes it deterministically.
     DB::unprepared("DROP POLICY IF EXISTS oem_cert_staff_certs_tenant_isolation ON public.{$t};");
     DB::unprepared("CREATE POLICY oem_cert_staff_certs_tenant_isolation ON public.{$t} USING (true);");
     expect(ocPolicies($t))->toContain('oem_cert_staff_certs_tenant_isolation');
