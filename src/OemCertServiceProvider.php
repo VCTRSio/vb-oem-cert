@@ -46,6 +46,7 @@ class OemCertServiceProvider implements PluginModule, ProvidesScheduledTasks
     {
         AuditableRegistry::register(StaffCertification::class);
         AuditableRegistry::register(Requirement::class);
+        app()->singleton(OemCertDirectory::class);
         Route::group([], $this->dir.'/src/routes.php');
     }
 
