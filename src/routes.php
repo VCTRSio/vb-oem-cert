@@ -23,6 +23,8 @@ Route::middleware(['web', 'session-api'])
             ->middleware('can:oem_cert.view.rooftop')->name('staff.show');
         Route::get('/assignable-staff', [CertificationController::class, 'assignableStaff'])
             ->middleware('can:oem_cert.view.rooftop')->name('assignable-staff');
+        Route::get('/vault-documents', [CertificationController::class, 'vaultDocuments'])
+            ->middleware('can:oem_cert.manage.rooftop')->name('vault-documents');
 
         Route::get('/requirements', [RequirementController::class, 'index'])
             ->middleware('can:oem_cert.view.rooftop')->name('requirements.index');

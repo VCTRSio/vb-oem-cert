@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Vctrs\Plugins\StaffHub\StaffDirectory;
+use Vctrs\Plugins\Vault\VaultDirectory;
 use Vctrs\Plugins\VbOemCert\Http\Requests\StoreCertificationRequest;
 use Vctrs\Plugins\VbOemCert\Http\Requests\UpdateCertificationRequest;
 use Vctrs\Plugins\VbOemCert\Models\StaffCertification;
@@ -26,6 +27,8 @@ class CertificationController extends Controller
      */
     public function overview(): JsonResponse
     {
+        $ctx = app(TenantContext::class);
+
         $certifications = StaffCertification::query()
             ->active()
             ->orderByRaw('expiry_date asc nulls last')
@@ -44,6 +47,7 @@ class CertificationController extends Controller
             'score' => $cert->score,
             'status' => $cert->computedStatus(),
             'days_remaining' => $cert->daysRemaining(),
+            'evidence' => $this->resolveEvidence($cert->vault_document_id, $ctx),
         ]);
 
         // T2A-27: upcoming expirations — active, expiry-dated, stored-status
@@ -90,6 +94,8 @@ class CertificationController extends Controller
      */
     public function staff(string $id): JsonResponse
     {
+        $ctx = app(TenantContext::class);
+
         $certifications = StaffCertification::query()
             ->active()
             ->where('staff_id', $id)
@@ -109,6 +115,7 @@ class CertificationController extends Controller
             'notes' => $cert->notes,
             'status' => $cert->computedStatus(),
             'days_remaining' => $cert->daysRemaining(),
+            'evidence' => $this->resolveEvidence($cert->vault_document_id, $ctx),
         ]);
 
         /** @var StaffCertification $first */
@@ -222,6 +229,7 @@ class CertificationController extends Controller
     public function update(UpdateCertificationRequest $request, string $id): JsonResponse
     {
         $cert = StaffCertification::query()->findOrFail($id);
+        $previousVaultDocumentId = $cert->vault_document_id;
 
         /** @var array<string, string> $map */
         $map = [
@@ -245,7 +253,36 @@ class CertificationController extends Controller
             $updates['status'] = $request->input('status');
         }
 
-        $cert->update($updates);
+        $cert = DB::transaction(function () use ($cert, $updates, $request, $previousVaultDocumentId) {
+            $cert->update($updates);
+
+            if ($request->has('vaultDocumentId')) {
+                $ctx = app(TenantContext::class);
+                $refs = app(EntityReferenceService::class);
+                $newId = $cert->vault_document_id;
+
+                if ($previousVaultDocumentId !== null && $previousVaultDocumentId !== $newId) {
+                    $refs->unlink(
+                        $ctx->activeTenantType(), $ctx->activeTenantId(),
+                        OemCertRelation::CERT_SOURCE_TYPE, (string) $cert->id,
+                        OemCertRelation::VAULT_TARGET_TYPE, (string) $previousVaultDocumentId,
+                        OemCertRelation::EVIDENCE,
+                    );
+                }
+
+                if ($newId !== null && $newId !== '') {
+                    $refs->link(
+                        $ctx->activeTenantType(), $ctx->activeTenantId(),
+                        OemCertRelation::CERT_SOURCE_TYPE, (string) $cert->id,
+                        OemCertRelation::VAULT_TARGET_TYPE, (string) $newId,
+                        OemCertRelation::EVIDENCE,
+                        $ctx->userId() !== '' ? $ctx->userId() : null,
+                    );
+                }
+            }
+
+            return $cert;
+        });
 
         return ApiResponse::success(['id' => $cert->id]);
     }
@@ -271,6 +308,56 @@ class CertificationController extends Controller
     private function staffDirectoryAvailable(): bool
     {
         return class_exists(StaffDirectory::class) && app()->bound(StaffDirectory::class);
+    }
+
+    /**
+     * Whether the shared vault directory contract is resolvable in this host.
+     * Mirrors staffDirectoryAvailable(): a host without vault degrades to an
+     * empty picker / no enrichment instead of a container-resolution fatal.
+     */
+    private function vaultDirectoryAvailable(): bool
+    {
+        return class_exists(VaultDirectory::class) && app()->bound(VaultDirectory::class);
+    }
+
+    /**
+     * PII-free picker of vault documents eligible to be linked as a certificate's
+     * evidence. Reads the shared vault directory (SAFE_FIELDS only), tenant-scoped.
+     */
+    public function vaultDocuments(Request $request): JsonResponse
+    {
+        if (! $this->vaultDirectoryAvailable()) {
+            return ApiResponse::success(['documents' => []]);
+        }
+
+        $ctx = app(TenantContext::class);
+
+        $documents = app(VaultDirectory::class)->eligibleDocuments(
+            $ctx->activeTenantType(),
+            $ctx->activeTenantId(),
+            (int) $request->query('limit', 100),
+        );
+
+        return ApiResponse::success(['documents' => $documents]);
+    }
+
+    /**
+     * Resolve the linked vault document summary for a cert, or null when there is
+     * no link or vault is unavailable. SAFE_FIELDS only (id/title/document_class/current_version).
+     *
+     * @return array<string, mixed>|null
+     */
+    private function resolveEvidence(?string $vaultDocumentId, TenantContext $ctx): ?array
+    {
+        if ($vaultDocumentId === null || $vaultDocumentId === '' || ! $this->vaultDirectoryAvailable()) {
+            return null;
+        }
+
+        return app(VaultDirectory::class)->lookup(
+            $ctx->activeTenantType(),
+            $ctx->activeTenantId(),
+            $vaultDocumentId,
+        );
     }
 
     /**
