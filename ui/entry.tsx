@@ -202,6 +202,48 @@ const plugin: PluginModule = {
       );
     }
 
+    // Certificate/evidence affordance — renders the linked vault document summary
+    // (SAFE_FIELDS only) from the enriched `evidence` object; null → nothing.
+    function EvidenceLine({ evidence }: { evidence: any }) {
+      if (!evidence) return null;
+      return R.createElement(
+        'span',
+        { 'data-testid': 'oemcert-evidence', style: { fontSize: 12, opacity: 0.8, display: 'inline-flex', alignItems: 'center', gap: 6 } },
+        R.createElement(IconCertificate, null),
+        `Certificate: ${evidence.title} (v${evidence.current_version})`,
+      );
+    }
+
+    // Manage-tier vault-document picker: links (or clears) the certificate PDF for a
+    // cert via the existing PUT /certifications/{id} with `vaultDocumentId`. Degrades
+    // to nothing when the host has no vault (empty document list), never errors.
+    function VaultPicker({ certId, currentId, docs, onChanged }: { certId: string; currentId: string | null; docs: any[]; onChanged: () => void }) {
+      if (!docs || docs.length === 0) return null;
+      function onSelect(e: any) {
+        const val = e.target.value;
+        api
+          .put('/certifications/' + certId, { vaultDocumentId: val === '' ? null : val })
+          .then(() => onChanged())
+          .catch(() => {});
+      }
+      return R.createElement(
+        'label',
+        { style: { display: 'grid', gap: 4, fontSize: 12, borderTop: '1px solid rgba(128,128,128,0.2)', paddingTop: 8 } },
+        R.createElement('span', { style: { opacity: 0.6 } }, 'Link certificate'),
+        R.createElement(
+          'select',
+          {
+            'data-testid': 'oemcert-vault-picker-' + certId,
+            value: currentId ?? '',
+            onChange: onSelect,
+            style: { padding: '6px 8px', border: '1px solid rgba(128,128,128,0.4)', borderRadius: 6, fontSize: 13, fontFamily: 'inherit' },
+          },
+          R.createElement('option', { value: '' }, '— No certificate —'),
+          docs.map((d: any) => R.createElement('option', { key: d.id, value: d.id }, `${d.title} (v${d.current_version})`)),
+        ),
+      );
+    }
+
     // ── Index (GET /overview) — was OemCert/Index ────────────────────────────────
     function Index({ nav }: { nav: (v: View) => void }) {
       const [reload, setReload] = R.useState(0);
@@ -391,7 +433,12 @@ const plugin: PluginModule = {
                                     )
                                   : c.staff_name,
                               ),
-                              R.createElement('td', { style: { padding: 12 } }, c.certification_name),
+                              R.createElement(
+                                'td',
+                                { style: { padding: 12 } },
+                                c.certification_name,
+                                c.evidence && R.createElement('div', { style: { marginTop: 2 } }, R.createElement(EvidenceLine, { evidence: c.evidence })),
+                              ),
                               R.createElement('td', { style: { padding: 12 } }, R.createElement(Badge, { variant: 'outline' }, c.brand)),
                               R.createElement('td', { style: { padding: 12, opacity: 0.7, whiteSpace: 'nowrap' } }, fmtDate(c.expiry_date)),
                               R.createElement('td', { style: { padding: 12 } }, R.createElement(DaysLeftCell, { days: c.days_remaining })),
@@ -559,7 +606,12 @@ const plugin: PluginModule = {
 
     // ── StaffShow (GET /staff/{id}) — was OemCert/StaffDetail ─────────────────────
     function StaffShow({ id, nav }: { id: string; nav: (v: View) => void }) {
-      const { data, error, loading } = useQuery<{ staff: any; certifications: any[] }>('/staff/' + id);
+      const [reload, setReload] = R.useState(0);
+      const { data, error, loading } = useQuery<{ staff: any; certifications: any[] }>('/staff/' + id, [reload]);
+      // Vault documents eligible as certificate evidence (empty when the host has no
+      // vault — the picker then hides itself). Read-only, tenant-scoped, SAFE_FIELDS.
+      const { data: vaultData } = useQuery<{ documents: any[] }>('/vault-documents');
+      const vaultDocs = Array.isArray(vaultData?.documents) ? vaultData!.documents : [];
       const staff = data?.staff;
       const certs = data?.certifications ?? [];
 
@@ -624,6 +676,13 @@ const plugin: PluginModule = {
                                 }),
                                 cert.notes &&
                                   R.createElement('p', { style: { fontSize: 12, opacity: 0.7, borderTop: '1px solid rgba(128,128,128,0.2)', paddingTop: 8 } }, cert.notes),
+                                cert.evidence && R.createElement(EvidenceLine, { evidence: cert.evidence }),
+                                R.createElement(VaultPicker, {
+                                  certId: cert.id,
+                                  currentId: cert.evidence?.id ?? null,
+                                  docs: vaultDocs,
+                                  onChanged: () => setReload((n) => n + 1),
+                                }),
                               ),
                             ),
                           ),

@@ -24,10 +24,15 @@ const get = vi.fn(async (path: string) => {
           score: 92,
           status: 'current',
           days_remaining: 48,
+          evidence: { id: 'doc-1', title: 'ASE Master', document_class: 'certificate', current_version: 2 },
         },
       ],
       stats: { total: 1, current: 1, expiringSoon: 0, expired: 0, pending: 0 },
       upcomingExpirations: [],
+    });
+  if (path === '/vault-documents')
+    return envelope({
+      documents: [{ id: 'doc-1', title: 'ASE Master', document_class: 'certificate', current_version: 2 }],
     });
   if (path === '/requirements')
     return envelope({
@@ -59,14 +64,29 @@ const get = vi.fn(async (path: string) => {
           notes: null,
           status: 'current',
           days_remaining: 48,
+          evidence: { id: 'doc-1', title: 'ASE Master', document_class: 'certificate', current_version: 2 },
+        },
+        {
+          id: 'cert-2',
+          certification_name: 'Safety Systems Technician',
+          brand: 'Toyota',
+          issued_date: '2025-02-10',
+          expiry_date: '2026-10-01',
+          score: 88,
+          notes: null,
+          status: 'current',
+          days_remaining: 78,
+          evidence: null,
         },
       ],
     });
   return envelope({});
 });
 
+const put = vi.fn(async () => envelope({ id: 'cert-1' }));
+
 vi.mock('axios', () => {
-  const client = { get, post: vi.fn(), delete: vi.fn() };
+  const client = { get, post: vi.fn(), put, delete: vi.fn() };
   return { default: { create: () => client } };
 });
 
@@ -99,7 +119,16 @@ async function waitFor<T>(check: () => T | null | undefined, tries = 50): Promis
 
 beforeEach(() => {
   get.mockClear();
+  put.mockClear();
 });
+
+async function gotoStaffShow(el: HTMLElement) {
+  const link = await waitFor(() =>
+    Array.from(el.querySelectorAll('span')).find((s) => s.textContent === 'Jane Tech' && s.style.cursor === 'pointer'),
+  );
+  (link as HTMLSpanElement).dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  await waitFor(() => el.querySelector('[data-testid="oemcert-staff-show"]'));
+}
 
 describe('oem-cert esm entry', () => {
   it('exports a mount function that renders and returns cleanup', async () => {
@@ -134,6 +163,44 @@ describe('oem-cert esm entry', () => {
     await waitFor(() => el.querySelector('[data-testid="oemcert-requirements"]'));
     expect(el.querySelector('[data-testid="oemcert-requirements"]')).not.toBeNull();
     expect(el.textContent).toContain('Master Sales Certification');
+    cleanup?.();
+  });
+
+  it('submits vaultDocumentId in the PUT body when a vault document is chosen from the picker', async () => {
+    const el = document.createElement('div');
+    const cleanup = plugin.mount(el, host as any, { slug: 'vb-oem-cert', route: '' });
+
+    await gotoStaffShow(el);
+
+    // Pick a document on the unlinked cert's picker (cert-2 has evidence: null).
+    const picker = (await waitFor(() =>
+      el.querySelector('[data-testid="oemcert-vault-picker-cert-2"]'),
+    )) as HTMLSelectElement;
+    picker.value = 'doc-1';
+    picker.dispatchEvent(new window.Event('change', { bubbles: true }));
+    await flush();
+
+    expect(put).toHaveBeenCalled();
+    const lastCall = put.mock.calls[put.mock.calls.length - 1];
+    expect(lastCall[0]).toBe('/certifications/cert-2');
+    expect(lastCall[1]).toEqual({ vaultDocumentId: 'doc-1' });
+    cleanup?.();
+  });
+
+  it('renders the certificate evidence affordance for a cert whose evidence is present, and none when null', async () => {
+    const el = document.createElement('div');
+    const cleanup = plugin.mount(el, host as any, { slug: 'vb-oem-cert', route: '' });
+
+    await gotoStaffShow(el);
+
+    const affordances = await waitFor(() => {
+      const found = el.querySelectorAll('[data-testid="oemcert-evidence"]');
+      return found.length > 0 ? found : null;
+    });
+    // Two certs on file (cert-1 linked, cert-2 unlinked) → exactly one affordance.
+    expect(affordances.length).toBe(1);
+    expect(affordances[0].textContent).toContain('ASE Master');
+    expect(affordances[0].textContent).toContain('v2');
     cleanup?.();
   });
 
