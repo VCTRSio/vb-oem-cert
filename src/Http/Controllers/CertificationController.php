@@ -5,14 +5,17 @@ namespace Vctrs\Plugins\VbOemCert\Http\Controllers;
 use App\Events\FeedEventRequested;
 use App\Http\Controllers\Controller;
 use App\Support\ApiResponse;
+use App\Support\EntityReferenceService;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Vctrs\Plugins\StaffHub\StaffDirectory;
 use Vctrs\Plugins\VbOemCert\Http\Requests\StoreCertificationRequest;
 use Vctrs\Plugins\VbOemCert\Http\Requests\UpdateCertificationRequest;
 use Vctrs\Plugins\VbOemCert\Models\StaffCertification;
+use Vctrs\Plugins\VbOemCert\Support\OemCertRelation;
 
 class CertificationController extends Controller
 {
@@ -161,20 +164,39 @@ class CertificationController extends Controller
      */
     public function store(StoreCertificationRequest $request): JsonResponse
     {
-        $cert = StaffCertification::create([
-            'staff_id' => $request->input('staffId'),
-            'staff_name' => $request->input('staffName'),
-            'staff_email' => $request->input('staffEmail'),
-            'department' => $request->input('department'),
-            'brand' => $request->input('brand'),
-            'certification_name' => $request->input('certificationName'),
-            'requirement_id' => $request->input('requirementId'),
-            'issued_date' => $request->input('issuedDate'),
-            'expiry_date' => $request->input('expiryDate'),
-            'score' => $request->input('score'),
-            'notes' => $request->input('notes'),
-            'status' => 'pending',
-        ]);
+        $cert = DB::transaction(function () use ($request) {
+            $cert = StaffCertification::create([
+                'staff_id' => $request->input('staffId'),
+                'staff_name' => $request->input('staffName'),
+                'staff_email' => $request->input('staffEmail'),
+                'department' => $request->input('department'),
+                'brand' => $request->input('brand'),
+                'certification_name' => $request->input('certificationName'),
+                'requirement_id' => $request->input('requirementId'),
+                'issued_date' => $request->input('issuedDate'),
+                'expiry_date' => $request->input('expiryDate'),
+                'score' => $request->input('score'),
+                'notes' => $request->input('notes'),
+                'status' => 'pending',
+            ]);
+
+            $staffId = $cert->staff_id;
+            if ($staffId !== null && $staffId !== '') {
+                $ctx = app(TenantContext::class);
+                app(EntityReferenceService::class)->link(
+                    $ctx->activeTenantType(),
+                    $ctx->activeTenantId(),
+                    OemCertRelation::CERT_SOURCE_TYPE,
+                    (string) $cert->id,
+                    OemCertRelation::STAFF_TARGET_TYPE,
+                    (string) $staffId,
+                    OemCertRelation::CERTIFIES,
+                    $ctx->userId() !== '' ? $ctx->userId() : null,
+                );
+            }
+
+            return $cert;
+        });
 
         try {
             event(new FeedEventRequested(
