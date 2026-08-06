@@ -54,8 +54,14 @@ it('certificationsFor returns SAFE_FIELDS only — no staff PII', function () {
 
     $rows = app(OemCertDirectory::class)->certificationsFor('rooftop', PLUGIN_TEST_TENANT, $staff);
 
+    // Bind to the constant and assert the FULL SAFE_FIELDS set is present and that the
+    // row carries EXACTLY those keys (count match) — so no PII column can slip through —
+    // plus explicit negative assertions for each PII field.
     expect($rows)->toHaveCount(1)
-        ->and($rows[0])->toHaveKeys(['id', 'brand', 'certification_name', 'status', 'expiry_date', 'requirement_id'])
+        ->and($rows[0])->toHaveKeys(OemCertDirectory::SAFE_FIELDS)
+        ->and(array_keys($rows[0]))->toHaveCount(count(OemCertDirectory::SAFE_FIELDS))
         ->and($rows[0])->not->toHaveKey('staff_email')
-        ->and($rows[0])->not->toHaveKey('staff_name');
+        ->and($rows[0])->not->toHaveKey('staff_name')
+        ->and($rows[0])->not->toHaveKey('department')
+        ->and($rows[0])->not->toHaveKey('notes');
 });

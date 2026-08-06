@@ -102,6 +102,21 @@ it('re-points the evidence edge when the vaultDocumentId changes', function () {
     expect($edges->pluck('target_id')->all())->toBe([$doc2]);
 });
 
+it('re-pointing evidence to the same vault document id does not create a duplicate edge', function () {
+    $cert = vaultLinkCert();
+    $doc = (string) Str::uuid();
+    $actor = pluginTestUser('rooftop_owner');
+
+    // Two PUTs with the SAME vaultDocumentId — link() must be idempotent on the core
+    // unique 7-tuple, so the second call re-affirms rather than duplicating the edge.
+    $this->actingAs($actor)->putJson("/api/v1/oem-cert/certifications/{$cert->id}", ['vaultDocumentId' => $doc])->assertOk();
+    $this->actingAs($actor)->putJson("/api/v1/oem-cert/certifications/{$cert->id}", ['vaultDocumentId' => $doc])->assertOk();
+
+    $edges = collect(ocEvidenceEdges($cert->id))->where('relation', OemCertRelation::EVIDENCE);
+    expect($edges->count())->toBe(1)
+        ->and($edges->pluck('target_id')->all())->toBe([$doc]);
+});
+
 it('unlinks the evidence edge when the vaultDocumentId is cleared to null', function () {
     $cert = vaultLinkCert();
     $doc = (string) Str::uuid();

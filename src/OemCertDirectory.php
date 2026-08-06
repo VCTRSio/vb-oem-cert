@@ -46,6 +46,10 @@ class OemCertDirectory
             ->active()
             ->where('staff_id', $staffId)
             ->orderBy('brand')
+            // Defense in depth: project the PII-free columns at the SQL layer so PII
+            // (staff_name/staff_email/department/notes) never enters memory. Every
+            // SAFE_FIELDS entry maps 1:1 to a real column on this table.
+            ->select(self::SAFE_FIELDS)
             ->get()
             ->map(fn (StaffCertification $c) => $c->only(self::SAFE_FIELDS))
             ->all();

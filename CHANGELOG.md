@@ -4,6 +4,31 @@ All notable changes to `vb-oem-cert` are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.1] - 2026-08-05
+
+### Fixed
+
+- **UI: certificate/evidence vault picker error handling.** The vault-document
+  picker's PUT no longer swallows failures in an empty `.catch()`. The `<select>`
+  is now disabled while a save is in flight (guarding against a double-fire), and
+  a failed save reverts the control to its previous value and surfaces a visible
+  error message (plus a `console.error`) instead of silently snapping back.
+
+### Changed
+
+- **`OemCertDirectory` defense-in-depth projection.** `certificationsFor()` now
+  applies a `->select(SAFE_FIELDS)` at the SQL layer so PII columns
+  (`staff_name` / `staff_email` / `department` / `notes`) never enter memory,
+  in addition to the existing PHP-side `only(SAFE_FIELDS)` projection.
+
+### Tests
+
+- Strengthened the directory PII-absence test to bind to the `SAFE_FIELDS`
+  constant, assert the row carries exactly that key set (count match), and
+  explicitly assert the absence of each PII field.
+- Added a vault-evidence idempotency test: re-pointing evidence to the same
+  vault document id does not create a duplicate `entity_reference` edge.
+
 ## [1.1.0] - 2026-08-04
 
 ### Added

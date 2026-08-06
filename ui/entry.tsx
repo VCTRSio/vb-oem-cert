@@ -218,13 +218,26 @@ const plugin: PluginModule = {
     // cert via the existing PUT /certifications/{id} with `vaultDocumentId`. Degrades
     // to nothing when the host has no vault (empty document list), never errors.
     function VaultPicker({ certId, currentId, docs, onChanged }: { certId: string; currentId: string | null; docs: any[]; onChanged: () => void }) {
+      // Hooks must run unconditionally before any early return (rules of hooks).
+      const [saving, setSaving] = R.useState(false);
+      const [saveError, setSaveError] = R.useState<string | null>(null);
       if (!docs || docs.length === 0) return null;
       function onSelect(e: any) {
+        if (saving) return; // in-flight guard: ignore a second change while a PUT is pending.
         const val = e.target.value;
+        setSaving(true);
+        setSaveError(null);
         api
           .put('/certifications/' + certId, { vaultDocumentId: val === '' ? null : val })
           .then(() => onChanged())
-          .catch(() => {});
+          .catch((err: any) => {
+            // Surface the failure: the controlled select reverts to currentId on this
+            // re-render, and the user sees why nothing was saved.
+            // eslint-disable-next-line no-console
+            console.error('[vb-oem-cert] failed to link certificate', err);
+            setSaveError('Could not save certificate link. Please try again.');
+          })
+          .finally(() => setSaving(false));
       }
       return R.createElement(
         'label',
@@ -236,11 +249,14 @@ const plugin: PluginModule = {
             'data-testid': 'oemcert-vault-picker-' + certId,
             value: currentId ?? '',
             onChange: onSelect,
-            style: { padding: '6px 8px', border: '1px solid rgba(128,128,128,0.4)', borderRadius: 6, fontSize: 13, fontFamily: 'inherit' },
+            disabled: saving,
+            style: { padding: '6px 8px', border: '1px solid rgba(128,128,128,0.4)', borderRadius: 6, fontSize: 13, fontFamily: 'inherit', opacity: saving ? 0.6 : 1 },
           },
           R.createElement('option', { value: '' }, '— No certificate —'),
           docs.map((d: any) => R.createElement('option', { key: d.id, value: d.id }, `${d.title} (v${d.current_version})`)),
         ),
+        saveError &&
+          R.createElement('span', { 'data-testid': 'oemcert-vault-picker-error-' + certId, style: { color: 'crimson', fontSize: 11 } }, saveError),
       );
     }
 

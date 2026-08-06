@@ -2,7 +2,7 @@
   "id": "vb-oem-cert",
   "slug": "vb-oem-cert",
   "name": "OEM Certifications",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Track staff certifications, expiry dates, and compliance across all OEM brands.",
   "author": "Angus Fox",
   "visibility": "first_party",
