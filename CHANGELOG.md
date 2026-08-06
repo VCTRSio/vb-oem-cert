@@ -4,7 +4,32 @@ All notable changes to `vb-oem-cert` are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project adheres to
 [Semantic Versioning](https://semver.org/).
 
-## [1.1.1] - 2026-08-05
+## [1.1.2] - 2026-08-06
+
+### Added
+
+- **Live PII-gated staff email via the core `StaffDirectory` `work_email` seam.**
+  The staff-detail response now resolves the staff member's work email at read
+  time through `StaffDirectory::lookup(..., includePii: true)` — only when the
+  caller holds `staff.pii.view.rooftop` (checked via `PermissionResolver::grants`).
+  `work_email` is the only PII field the seam exposes; `personal_email` is never
+  returned. Resolution degrades to `null` when staff-hub is unavailable or the
+  cert carries no `staff_id`.
+
+### Changed
+
+- **Staff-detail email is now gated by `staff.pii.view.rooftop`.** Previously the
+  endpoint returned the cached `staff_email` to any viewer with certification
+  read access — an unintended PII leak. Callers without the ability now receive
+  `email: null`.
+
+### Removed
+
+- **Denormalized `staff_email` column (full purge).** The cached
+  `oem_cert_staff_certifications.staff_email` column is dropped via a new guarded,
+  reversible migration; the field is removed from the model, the store/update
+  write paths, and the `StoreCertificationRequest` validation rules. The
+  create/edit form's "Work Email" input field is removed from the UI.
 
 ### Fixed
 

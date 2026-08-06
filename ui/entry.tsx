@@ -272,7 +272,6 @@ const plugin: PluginModule = {
 
       const [formOpen, setFormOpen] = R.useState(false);
       const [staffName, setStaffName] = R.useState('');
-      const [staffEmail, setStaffEmail] = R.useState('');
       const [department, setDepartment] = R.useState('');
       const [brand, setBrand] = R.useState('');
       const [certificationName, setCertificationName] = R.useState('');
@@ -291,7 +290,6 @@ const plugin: PluginModule = {
         api
           .post('/certifications', {
             staffName: staffName.trim(),
-            staffEmail: staffEmail.trim() || null,
             department: department.trim() || null,
             brand: brand.trim(),
             certificationName: certificationName.trim(),
@@ -302,7 +300,6 @@ const plugin: PluginModule = {
           .then((r: any) => r.data.data)
           .then(() => {
             setStaffName('');
-            setStaffEmail('');
             setDepartment('');
             setBrand('');
             setCertificationName('');
@@ -372,7 +369,6 @@ const plugin: PluginModule = {
                     R.createElement(
                       'div',
                       { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12 } },
-                      R.createElement(LabeledInput, { label: 'Work Email', value: staffEmail, onChange: (e: any) => setStaffEmail(e.target.value), placeholder: 'jane@rooftop.com' }),
                       R.createElement(LabeledInput, { label: 'Department', value: department, onChange: (e: any) => setDepartment(e.target.value), placeholder: 'Sales' }),
                     ),
                     R.createElement(LabeledInput, { label: 'Brand', required: true, value: brand, onChange: (e: any) => setBrand(e.target.value), placeholder: 'Toyota' }),

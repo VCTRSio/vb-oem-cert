@@ -11,7 +11,6 @@ class StoreCertificationRequest extends FormRequest
     {
         return [
             'staffName' => 'required|string|max:200',
-            'staffEmail' => 'nullable|email|max:200',
             'staffId' => 'nullable|uuid',
             'department' => 'nullable|string|max:200',
             'brand' => 'required|string|max:100',

@@ -17,7 +17,6 @@ function ocDirCert(array $overrides = []): StaffCertification
         'tenant_id' => PLUGIN_TEST_TENANT,
         'staff_id' => (string) Str::uuid(),
         'staff_name' => 'Dir Test',
-        'staff_email' => 'dir@example.com',
         'certification_name' => 'Toyota EV',
         'brand' => 'Toyota',
         'status' => 'current',

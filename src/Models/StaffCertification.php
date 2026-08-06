@@ -15,7 +15,6 @@ use Illuminate\Support\Carbon;
  * @property string|null $requirement_id
  * @property string|null $staff_id
  * @property string $staff_name
- * @property string|null $staff_email
  * @property string|null $department
  * @property string $certification_name
  * @property string $brand
@@ -48,7 +47,7 @@ class StaffCertification extends PluginModel implements AdminManageableModel
     public const SAFE_FIELDS = [
         'id', 'tenant_type', 'tenant_id',
         'requirement_id', 'staff_id',
-        'staff_name', 'staff_email', 'department',
+        'staff_name', 'department',
         'certification_name', 'brand',
         'issued_date', 'expiry_date',
         'score', 'status',

@@ -4,6 +4,7 @@ namespace Vctrs\Plugins\VbOemCert\Http\Controllers;
 
 use App\Events\FeedEventRequested;
 use App\Http\Controllers\Controller;
+use App\Rbac\PermissionResolver;
 use App\Support\ApiResponse;
 use App\Support\EntityReferenceService;
 use App\Support\TenantContext;
@@ -125,7 +126,7 @@ class CertificationController extends Controller
             'staff' => [
                 'id' => $id,
                 'name' => $first->staff_name,
-                'email' => $first->staff_email,
+                'email' => $this->resolveStaffEmail($first->staff_id, $ctx),
                 'department' => $first->department,
             ],
             'certifications' => $rows,
@@ -175,7 +176,6 @@ class CertificationController extends Controller
             $cert = StaffCertification::create([
                 'staff_id' => $request->input('staffId'),
                 'staff_name' => $request->input('staffName'),
-                'staff_email' => $request->input('staffEmail'),
                 'department' => $request->input('department'),
                 'brand' => $request->input('brand'),
                 'certification_name' => $request->input('certificationName'),
@@ -308,6 +308,42 @@ class CertificationController extends Controller
     private function staffDirectoryAvailable(): bool
     {
         return class_exists(StaffDirectory::class) && app()->bound(StaffDirectory::class);
+    }
+
+    /**
+     * Live, PII-gated staff work email for the staff-detail view. Returns null
+     * unless ALL of: the cert carries a staff_id, staff-hub is available in this
+     * host, AND the caller holds staff.pii.view.rooftop. The gate is the CALLER's
+     * responsibility (mirrors staff-hub EmployeeController::show / CustomerDirectory):
+     * only when the ability is present do we pass includePii: true to
+     * StaffDirectory::lookup, which then returns work_email (never personal_email).
+     * Replaces the previously-cached, ungated staff_email column (full-purged).
+     */
+    private function resolveStaffEmail(?string $staffId, TenantContext $ctx): ?string
+    {
+        if ($staffId === null || $staffId === '' || ! $this->staffDirectoryAvailable()) {
+            return null;
+        }
+
+        $canViewPii = app(PermissionResolver::class)->grants(
+            $ctx->permissions(),
+            'staff.pii.view.rooftop',
+        );
+
+        if (! $canViewPii) {
+            return null;
+        }
+
+        $staff = app(StaffDirectory::class)->lookup(
+            $ctx->activeTenantType(),
+            $ctx->activeTenantId(),
+            $staffId,
+            includePii: true,
+        );
+
+        $email = $staff['work_email'] ?? null;
+
+        return is_string($email) ? $email : null;
     }
 
     /**
