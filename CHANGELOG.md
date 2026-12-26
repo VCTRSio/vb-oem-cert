@@ -4,6 +4,15 @@ All notable changes to `vb-oem-cert` are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.4] - 2026-12-26
+
+### Fixed
+
+- **Recording the same certification twice returns a clear 409 instead of a 500.** The same goes for
+  an admin edit or a restore that would create a duplicate.
+- **A deleted certification can be recorded again.** The unique index covered deleted rows too. A
+  migration limits it to active ones; no data changes.
+
 ## [1.1.3] - 2026-08-19
 
 Source-hygiene release. No behaviour change, no schema change, no stored-data change.
