@@ -4,7 +4,7 @@ All notable changes to `vb-oem-cert` are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project adheres to
 [Semantic Versioning](https://semver.org/).
 
-## [1.1.4] - Unreleased
+## [1.1.4] - 2026-12-26
 
 ### Fixed
 
