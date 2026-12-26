@@ -18,6 +18,7 @@ use Vctrs\Plugins\VbOemCert\Http\Requests\StoreCertificationRequest;
 use Vctrs\Plugins\VbOemCert\Http\Requests\UpdateCertificationRequest;
 use Vctrs\Plugins\VbOemCert\Models\StaffCertification;
 use Vctrs\Plugins\VbOemCert\Support\OemCertRelation;
+use Vctrs\Plugins\VbOemCert\Support\UniqueCertification;
 
 class CertificationController extends Controller
 {
@@ -172,7 +173,7 @@ class CertificationController extends Controller
      */
     public function store(StoreCertificationRequest $request): JsonResponse
     {
-        $cert = DB::transaction(function () use ($request) {
+        $cert = UniqueCertification::write(function () use ($request) {
             $cert = StaffCertification::create([
                 'staff_id' => $request->input('staffId'),
                 'staff_name' => $request->input('staffName'),
