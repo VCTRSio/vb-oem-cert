@@ -40,7 +40,7 @@ empty assignable list rather than fataling.
 npm install
 npm run test           # Vitest — the ESM mount contract
 npm run build          # → dist/entry.js
-bash scripts/test-in-app.sh   # full Pest suite in a throwaway app worktree
+bash scripts/test-in-app.sh   # Pest suite against ../../vctrbase-php
 bash scripts/build-zip.sh     # deterministic shippable ZIP
 ```
 
